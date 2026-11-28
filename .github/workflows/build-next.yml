@@ -148,6 +148,41 @@ jobs:
           echo "imagectl_ref=${imagectl_ref}" >> "${GITHUB_OUTPUT}"
           echo "builder_ref=${builder_ref}" >> "${GITHUB_OUTPUT}"
 
+      - name: Pull upstream build images
+        shell: bash
+        env:
+          BUILD_PLATFORM: ${{ matrix.platform }}
+          ALMA_REPOS_REF: ${{ steps.inputs.outputs.repos_ref }}
+          BOOTC_IMAGECTL_REF: ${{ steps.inputs.outputs.imagectl_ref }}
+          ALMA_BUILDER_REF: ${{ steps.inputs.outputs.builder_ref }}
+        run: |
+          set -euo pipefail
+
+          pull_with_retry() {
+            local platform="$1"
+            local image="$2"
+            local attempt
+            for attempt in 1 2 3; do
+              echo "Pulling ${image} (${platform}), attempt ${attempt}/3"
+              if sudo podman pull --platform "${platform}" "${image}"; then
+                return 0
+              fi
+              if (( attempt < 3 )); then
+                echo "::warning::Image pull failed; retrying in $((attempt * 15)) seconds"
+                sleep "$((attempt * 15))"
+              fi
+            done
+            echo "::error::Failed to pull ${image} after 3 attempts"
+            return 1
+          }
+
+          pull_with_retry "${BUILD_PLATFORM}" "${ALMA_REPOS_REF}"
+          pull_with_retry linux/amd64 "${BOOTC_IMAGECTL_REF}"
+          if [[ "${ALMA_BUILDER_REF}" != "${ALMA_REPOS_REF}" ]]; then
+            pull_with_retry "${BUILD_PLATFORM}" "${ALMA_BUILDER_REF}"
+          fi
+          pull_with_retry linux/amd64 "${NM_HSP_IMAGE}"
+
       - name: Build image
         shell: bash
         env:
@@ -158,7 +193,9 @@ jobs:
           set -euo pipefail
           sudo podman build \
             --platform "${{ matrix.platform }}" \
-            --pull=always \
+            --pull=missing \
+            --retry=3 \
+            --retry-delay=15s \
             --security-opt=label=disable \
             --cap-add=all \
             --device /dev/fuse \
