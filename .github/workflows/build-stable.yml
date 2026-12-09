@@ -353,6 +353,18 @@ jobs:
             fi
           } >> "${GITHUB_STEP_SUMMARY}"
 
+  trigger-justvoxel:
+    needs: build
+    if: ${{ success() && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    permissions: {}
+
+    steps:
+      - name: Dispatch JustVoxel build
+        env:
+          GH_TOKEN: ${{ secrets.JUSTVOXEL_DISPATCH_TOKEN }}
+        run: gh workflow run build.yml --repo home-server-project/justvoxel --ref main
+
   cleanup:
     name: cleanup
     needs: build
