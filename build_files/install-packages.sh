@@ -52,7 +52,7 @@ dnf install -y epel-release
 echo "Installing Home Server Base package set..."
 dnf install -y "${BASE_PACKAGES[@]}"
 
-# nm-hsp is produced and validated by home-server-packages and consumed through
+# nm-hsp is produced and validated by home-server-project/packages and consumed through
 # its stable package channel. The same ordinary x86_64 RPM is intentionally
 # consumed by both Base variants.
 mapfile -t NM_HSP_RPMS < <(
